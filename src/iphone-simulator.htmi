@@ -1,79 +1,214 @@
 
-
 /**
  * NETSCAN-LAB
- * Synthetic iPhone Network Simulator
- * شبیه‌سازی آزمایشگاهی؛ بدون اتصال به شبکه واقعی
+ * ALL-IN-ONE iPhone Simulation Lab
+ * نسخه 0.1.0
+ * شبیه‌سازی با داده‌های ساختگی
  */
 
-export const scenarios = {
+const scenarios = {
   sim_detected_no_service: {
     title: "شناسایی سیم‌کارت بدون آنتن",
     events: [
-      { state: "sim_detected", label: "سیم‌کارت شناسایی شد" },
-      { state: "searching", label: "جست‌وجوی شبکه" },
-      { state: "no_service", label: "بدون سرویس" }
+      ["sim_detected", "سیم‌کارت شناسایی شد"],
+      ["searching", "جست‌وجوی شبکه"],
+      ["no_service", "بدون سرویس"]
     ]
   },
 
-  service_drops_after_seconds: {
+  service_drops: {
     title: "قطع آنتن پس از چند ثانیه",
     events: [
-      { state: "sim_detected", label: "سیم‌کارت شناسایی شد" },
-      { state: "lte", label: "اتصال آزمایشی LTE" },
-      { state: "no_service", label: "قطع سرویس آزمایشی" }
+      ["sim_detected", "سیم‌کارت شناسایی شد"],
+      ["lte", "اتصال آزمایشی LTE"],
+      ["no_service", "قطع سرویس"]
     ]
   },
 
   searching: {
     title: "جست‌وجوی شبکه",
     events: [
-      { state: "sim_detected", label: "سیم‌کارت شناسایی شد" },
-      { state: "searching", label: "در حال جست‌وجو" }
+      ["sim_detected", "سیم‌کارت شناسایی شد"],
+      ["searching", "در حال جست‌وجو"]
     ]
   },
 
   sim_works_elsewhere: {
-    title: "عملکرد سیم‌کارت در دستگاه دیگر",
+    title: "سیم‌کارت در دستگاه دیگر کار می‌کند",
     events: [
-      { state: "sim_detected", label: "سیم‌کارت شناسایی شد" },
-      { state: "external_check", label: "عملکرد در دستگاه دیگر گزارش شد" },
-      { state: "diagnostic", label: "بررسی فرضیه‌های عیب‌یابی" }
+      ["sim_detected", "سیم‌کارت شناسایی شد"],
+      ["external_check", "عملکرد در دستگاه دیگر گزارش شد"],
+      ["diagnostic", "نیازمند بررسی بیشتر"]
     ]
   }
 };
 
-export function listScenarios() {
+function listScenarios() {
   return Object.entries(scenarios).map(([id, item]) => ({
     id,
     title: item.title
   }));
 }
 
-export function simulateScenario(id, options = {}) {
+function simulateScenario(id) {
   const scenario = scenarios[id];
 
   if (!scenario) {
-    throw new Error("سناریو پیدا نشد: " + id);
+    throw new Error("سناریو نامعتبر است");
   }
 
-  const timestamp =
-    options.startedAt || new Date().toISOString();
-
   return {
-    simulator: "NETSCAN-LAB",
-    mode: "synthetic",
-    device: options.deviceProfile ||
-      "iPhone 14 Pro Max",
+    device: "iPhone 14 Pro Max",
+    mode: "SYNTHETIC",
     scenario: scenario.title,
-
     events: scenario.events.map((event, index) => ({
       sequence: index + 1,
-      timestamp,
-      ...event
+      state: event[0],
+      label: event[1],
+      time: new Date().toISOString()
     })),
+    notice: "داده‌ها ساختگی هستند و از شبکه واقعی دریافت نشده‌اند."
+  };
+}
 
-    notice:
-      "این اطلاعات شبیه‌سازی‌شده هستند و از آیفون یا اپراتور واقعی دریافت نشده‌اند."
+function runSelfTests() {
+  const checks = [];
+
+  checks.push({
+    name: "تعداد سناریوها",
+    passed: listScenarios().length === 4
+  });
+
+  const result = simulateScenario("service_drops");
+
+  checks.push({
+    name: "شبیه‌سازی قطع آنتن",
+    passed:
+      result.events[2].state === "no_service"
+  });
+
+  checks.push({
+    name: "رد سناریوی نامعتبر",
+    passed: (() => {
+      try {
+        simulateScenario("unknown");
+        return false;
+      } catch {
+        return true;
+      }
+    })()
+  });
+
+  return checks;
+}
+
+function renderDashboard() {
+  const options = listScenarios()
+    .map(item =>
+      '<option value="' + item.id + '">' +
+      item.title + '</option>'
+    ).join("");
+
+  document.body.innerHTML = \`
+    <main dir="rtl">
+      <h1>NETSCAN-LAB</h1>
+      <p>آزمایشگاه شبیه‌سازی شبکه آیفون</p>
+
+      <section>
+        <h2>پروفایل دستگاه</h2>
+        <p>iPhone 14 Pro Max</p>
+
+        <h2>انتخاب آزمایش</h2>
+        <select id="scenario">
+          \${options}
+        </select>
+
+        <button id="run">اجرای شبیه‌سازی</button>
+        <button id="test">اجرای تست خودکار</button>
+
+        <pre id="output">آماده اجرای آزمایش</pre>
+      </section>
+
+      <footer>
+        فقط داده ساختگی؛ بدون اتصال به شبکه واقعی.
+      </footer>
+    </main>
+  \`;
+
+  document.getElementById("run").onclick = () => {
+    const id = document.getElementById("scenario").value;
+    const result = simulateScenario(id);
+
+    document.getElementById("output").textContent =
+      JSON.stringify(result, null, 2);
+  };
+
+  document.getElementById("test").onclick = () => {
+    document.getElementById("output").textContent =
+      JSON.stringify(runSelfTests(), null, 2);
+  };
+}
+
+const css = document.createElement("style");
+
+css.textContent = \`
+  body {
+    margin: 0;
+    background: #101827;
+    color: white;
+    font-family: sans-serif;
+    padding: 20px;
+  }
+
+  main {
+    max-width: 650px;
+    margin: auto;
+  }
+
+  section {
+    background: #1d293b;
+    padding: 20px;
+    border-radius: 14px;
+  }
+
+  select, button {
+    width: 100%;
+    padding: 14px;
+    margin: 8px 0;
+    border-radius: 8px;
+    font-size: 16px;
+  }
+
+  button {
+    background: #2563eb;
+    color: white;
+    border: 0;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: #080e19;
+    padding: 14px;
+    border-radius: 8px;
+  }
+\`;
+
+function start() {
+  document.head.appendChild(css);
+  renderDashboard();
+}
+
+if (typeof document !== "undefined") {
+  start();
+}
+
+// خروجی قابل استفاده در Node.js
+if (typeof module !== "undefined") {
+  module.exports = {
+    scenarios,
+    listScenarios,
+    simulateScenario,
+    runSelfTests
   };
 }
